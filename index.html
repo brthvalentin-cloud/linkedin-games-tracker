@@ -1,0 +1,639 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>LinkedIn Games Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --li-blue:#0A66C2;--li-blue-dark:#004182;--li-bg:#F3F2EF;--li-card:#FFFFFF;
+    --li-green:#057642;--li-red:#B24020;--li-gray:#666;--li-border:#E0DFDC;
+  }
+  *{box-sizing:border-box;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--li-bg);margin:0;color:#191919;}
+  header{background:var(--li-blue);color:white;padding:16px 24px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 4px rgba(0,0,0,.15);}
+  header .logo{background:white;color:var(--li-blue);font-weight:800;border-radius:6px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:20px;}
+  header h1{font-size:18px;margin:0;font-weight:600;flex:1;}
+  .sync-status{font-size:12px;background:rgba(255,255,255,.15);padding:4px 10px;border-radius:12px;}
+  .container{max-width:1000px;margin:24px auto;padding:0 16px;display:flex;flex-direction:column;gap:20px;}
+  .card{background:var(--li-card);border:1px solid var(--li-border);border-radius:8px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.08);}
+  .card h2{margin-top:0;font-size:16px;color:var(--li-blue-dark);border-bottom:1px solid var(--li-border);padding-bottom:8px;}
+  .players-setup{display:flex;gap:16px;flex-wrap:wrap;align-items:center;}
+  .players-setup input{padding:8px 10px;border:1px solid var(--li-border);border-radius:20px;font-size:14px;}
+  .config-box input{width:100%;padding:10px;border:1px solid var(--li-border);border-radius:6px;font-size:13px;}
+  .form-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;}
+  .form-group{display:flex;flex-direction:column;font-size:12px;color:var(--li-gray);gap:4px;}
+  .form-group input{padding:8px 10px;border:1px solid var(--li-border);border-radius:6px;font-size:14px;min-width:100px;}
+  .game-scores{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+  .game-block{border:1px solid var(--li-border);border-radius:8px;padding:10px;background:#FAFAFA;}
+  .game-block h4{margin:0 0 8px 0;color:var(--li-blue);font-size:14px;}
+  .time-inputs{display:flex;gap:8px;}
+  .time-inputs input{width:100%;}
+  button{background:var(--li-blue);color:white;border:none;padding:10px 20px;border-radius:20px;font-weight:600;cursor:pointer;font-size:14px;}
+  button:hover{background:var(--li-blue-dark);}
+  button.secondary{background:white;color:var(--li-blue);border:1px solid var(--li-blue);}
+  button:disabled{opacity:.5;cursor:not-allowed;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{padding:8px 10px;text-align:center;border-bottom:1px solid var(--li-border);}
+  th{background:#F3F6F9;color:var(--li-blue-dark);font-weight:600;}
+  tr:hover td{background:#F5F9FF;}
+  .winner-cell{font-weight:700;color:var(--li-green);}
+  .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;}
+  .badge.p1{background:#E7F3FF;color:var(--li-blue);}
+  .badge.p2{background:#FCE9E4;color:var(--li-red);}
+  .badge.tie{background:#EEE;color:#666;}
+  .score-summary{display:flex;justify-content:space-around;text-align:center;flex-wrap:wrap;gap:16px;}
+  .score-box{flex:1;min-width:140px;}
+  .score-box .name{font-size:14px;color:var(--li-gray);margin-bottom:4px;}
+  .score-box .score{font-size:32px;font-weight:800;color:var(--li-blue);}
+  .leader{color:var(--li-green) !important;}
+  .tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+  .tab-btn{background:#F3F2EF;color:#191919;border:1px solid var(--li-border);}
+  .tab-btn.active{background:var(--li-blue);color:white;border-color:var(--li-blue);}
+  .tab-content{display:none;}
+  .tab-content.active{display:block;}
+  .empty-state{text-align:center;color:var(--li-gray);padding:20px;font-style:italic;}
+  .actions-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+  small.hint{color:var(--li-gray);display:block;margin-top:4px;}
+  .loader{display:none;font-size:12px;color:var(--li-gray);}
+  .chart-wrap{position:relative;height:320px;margin-bottom:24px;}
+  .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media (max-width:800px){.chart-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">in</div>
+  <h1>LinkedIn Games Tracker — Patches 🧩 · Queens 👑 · Zip ⚡</h1>
+  <div class="sync-status" id="syncStatus">⏳ Connexion...</div>
+</header>
+
+<div class="container">
+
+  <!-- Config API (une seule fois) -->
+  <div class="card" id="configCard">
+    <h2>🔗 Connexion au Google Sheet partagé</h2>
+    <div class="config-box">
+      <label class="form-group" style="margin-bottom:8px;">
+        <span>Colle ici l'URL de l'application web Google Apps Script</span>
+      </label>
+      <input type="text" id="apiUrl" placeholder="https://script.google.com/macros/s/AKfycbwOoeBFO--erZ0Yce_Fm62dJc050ULpCJwvuBHqE9R6UNTnRgwPV3Qauru5p2a3l8qo/exec">
+      <br><br>
+      <button onclick="saveApiUrl()">💾 Enregistrer et se connecter</button>
+    </div>
+    <small class="hint">Cette URL n'a besoin d'être configurée qu'une seule fois par personne, sur chaque poste utilisé.</small>
+  </div>
+
+  <!-- Setup joueurs -->
+  <div class="card">
+    <h2>👤 Joueurs</h2>
+    <div class="players-setup">
+      <div class="form-group">
+        <label>Joueur 1</label>
+        <input type="text" id="player1Name" placeholder="Prénom joueur 1">
+      </div>
+      <div class="form-group">
+        <label>Joueur 2</label>
+        <input type="text" id="player2Name" placeholder="Prénom joueur 2">
+      </div>
+      <button onclick="saveNames()">💾 Enregistrer les noms</button>
+    </div>
+    <small class="hint">⚠ Les deux joueurs doivent utiliser exactement le même ordre (Joueur 1 / Joueur 2) sur leurs postes respectifs pour que les scores correspondent bien.</small>
+  </div>
+
+  <!-- Score global -->
+  <div class="card">
+    <div class="actions-row">
+      <h2 style="border:none;margin:0;">🏆 Score cumulé général</h2>
+      <button class="secondary" onclick="fetchData()">🔄 Rafraîchir</button>
+    </div>
+    <div class="score-summary" id="globalSummary"></div>
+  </div>
+
+  <!-- Saisie du jour -->
+  <div class="card">
+    <h2>📝 Ajouter les scores du jour</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="matchDate">
+      </div>
+    </div>
+    <div class="game-scores">
+      <div class="game-block">
+        <h4>🧩 Patches</h4>
+        <small class="hint">Temps (mm:ss)</small>
+        <div class="time-inputs">
+          <input type="text" id="patches_p1" placeholder="Joueur 1">
+          <input type="text" id="patches_p2" placeholder="Joueur 2">
+        </div>
+      </div>
+      <div class="game-block">
+        <h4>👑 Queens</h4>
+        <small class="hint">Temps (mm:ss)</small>
+        <div class="time-inputs">
+          <input type="text" id="queens_p1" placeholder="Joueur 1">
+          <input type="text" id="queens_p2" placeholder="Joueur 2">
+        </div>
+      </div>
+      <div class="game-block">
+        <h4>⚡ Zip</h4>
+        <small class="hint">Temps (mm:ss)</small>
+        <div class="time-inputs">
+          <input type="text" id="zip_p1" placeholder="Joueur 1">
+          <input type="text" id="zip_p2" placeholder="Joueur 2">
+        </div>
+      </div>
+    </div>
+    <br>
+    <button id="addBtn" onclick="addMatch()">➕ Ajouter la journée</button>
+    <span class="loader" id="addLoader">⏳ Envoi en cours...</span>
+  </div>
+
+  <!-- Tabs -->
+  <div class="card">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('history')">📅 Historique</button>
+      <button class="tab-btn" onclick="showTab('week')">📆 Récap hebdo</button>
+      <button class="tab-btn" onclick="showTab('month')">🗓 Récap mensuel</button>
+      <button class="tab-btn" onclick="showTab('charts')">📈 Graphiques</button>
+    </div>
+
+    <div id="history" class="tab-content active">
+      <h2>Historique des journées</h2>
+      <div id="historyTableWrap"></div>
+    </div>
+    <div id="week" class="tab-content">
+      <h2>Récapitulatif hebdomadaire</h2>
+      <div id="weekTableWrap"></div>
+    </div>
+    <div id="month" class="tab-content">
+      <h2>Récapitulatif mensuel</h2>
+      <div id="monthTableWrap"></div>
+    </div>
+    <div id="charts" class="tab-content">
+      <h2>📈 Évolution du duel</h2>
+      <div class="chart-wrap"><canvas id="cumulativeChart"></canvas></div>
+
+      <h2>🎮 Répartition des victoires par jeu</h2>
+      <div class="chart-wrap"><canvas id="gameChart"></canvas></div>
+
+      <div class="chart-grid">
+        <div>
+          <h2>📆 Victoires par semaine</h2>
+          <div class="chart-wrap"><canvas id="weekChart"></canvas></div>
+        </div>
+        <div>
+          <h2>🗓 Victoires par mois</h2>
+          <div class="chart-wrap"><canvas id="monthChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const NAMES_KEY = "li_games_tracker_names";
+const API_KEY = "li_games_tracker_api_url";
+const GAMES = ['patches','queens','zip'];
+const GAME_LABELS = { patches:'🧩 Patches', queens:'👑 Queens', zip:'⚡ Zip' };
+let cachedData = [];
+let charts = {}; // instances Chart.js pour pouvoir les détruire/recréer
+
+// ---------- CONFIG API ----------
+function getApiUrl(){ return localStorage.getItem(API_KEY) || ""; }
+function saveApiUrl(){
+  const url = document.getElementById('apiUrl').value.trim();
+  if(!url){ alert("Merci de coller une URL valide"); return; }
+  localStorage.setItem(API_KEY, url);
+  document.getElementById('configCard').style.display = 'none';
+  fetchData();
+}
+function initConfig(){
+  const url = getApiUrl();
+  if(url){
+    document.getElementById('apiUrl').value = url;
+    document.getElementById('configCard').style.display = 'none';
+  }
+}
+
+// ---------- NOMS ----------
+function loadNames(){ return JSON.parse(localStorage.getItem(NAMES_KEY) || '{"p1":"Joueur 1","p2":"Joueur 2"}'); }
+function saveNames(){
+  const n = {
+    p1: document.getElementById('player1Name').value || "Joueur 1",
+    p2: document.getElementById('player2Name').value || "Joueur 2"
+  };
+  localStorage.setItem(NAMES_KEY, JSON.stringify(n));
+  renderAll();
+}
+function initNames(){
+  const n = loadNames();
+  document.getElementById('player1Name').value = n.p1;
+  document.getElementById('player2Name').value = n.p2;
+}
+
+// ---------- UTILS ----------
+function timeToSeconds(str){
+  if(!str) return null;
+  const parts = str.split(":").map(Number);
+  if(parts.length === 2) return parts[0]*60+parts[1];
+  if(parts.length === 1) return parts[0];
+  return null;
+}
+function secondsToTime(sec){
+  if(sec === null || sec === "" || isNaN(sec)) return "-";
+  sec = Number(sec);
+  const m = Math.floor(sec/60);
+  const s = sec%60;
+  return `${m}:${s.toString().padStart(2,'0')}`;
+}
+function getWeekNumber(d){
+  const date = new Date(d);
+  date.setHours(0,0,0,0);
+  date.setDate(date.getDate() + 3 - (date.getDay()+6)%7);
+  const week1 = new Date(date.getFullYear(),0,4);
+  return 1 + Math.round(((date - week1) / 86400000 - 3 + (week1.getDay()+6)%7)/7);
+}
+function getGameWinner(p1, p2){
+  p1 = (p1 === "" || p1 === undefined) ? null : Number(p1);
+  p2 = (p2 === "" || p2 === undefined) ? null : Number(p2);
+  if(p1 === null && p2 === null) return null;
+  if(p1 === null) return 'p2';
+  if(p2 === null) return 'p1';
+  if(p1 < p2) return 'p1';
+  if(p2 < p1) return 'p2';
+  return 'tie';
+}
+
+// ---------- FETCH / POST GOOGLE SHEET ----------
+async function fetchData(){
+  const url = getApiUrl();
+  if(!url) return;
+  document.getElementById('syncStatus').textContent = '⏳ Synchronisation...';
+  try{
+    const res = await fetch(url);
+    const data = await res.json();
+    cachedData = data;
+    document.getElementById('syncStatus').textContent = '✅ Synchronisé';
+    renderAll();
+  }catch(err){
+    document.getElementById('syncStatus').textContent = '⚠ Erreur de connexion';
+    console.error(err);
+  }
+}
+
+async function addMatch(){
+  const url = getApiUrl();
+  if(!url){ alert("Merci de configurer l'URL de connexion d'abord"); return; }
+
+  const date = document.getElementById('matchDate').value;
+  if(!date){ alert("Merci de sélectionner une date"); return; }
+
+  const payload = { date };
+  GAMES.forEach(g=>{
+    payload[g+'_p1'] = timeToSeconds(document.getElementById(g+'_p1').value.trim());
+    payload[g+'_p2'] = timeToSeconds(document.getElementById(g+'_p2').value.trim());
+  });
+
+  const hasData = GAMES.some(g => payload[g+'_p1'] !== null || payload[g+'_p2'] !== null);
+  if(!hasData){ alert("Renseigne au moins un score !"); return; }
+
+  document.getElementById('addBtn').disabled = true;
+  document.getElementById('addLoader').style.display = 'inline';
+
+  try{
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(payload)
+    });
+    GAMES.forEach(g=>{
+      document.getElementById(g+'_p1').value = '';
+      document.getElementById(g+'_p2').value = '';
+    });
+    await fetchData();
+  }catch(err){
+    alert("Erreur lors de l'envoi. Vérifie ta connexion ou l'URL configurée.");
+    console.error(err);
+  }finally{
+    document.getElementById('addBtn').disabled = false;
+    document.getElementById('addLoader').style.display = 'none';
+  }
+}
+
+// ---------- RENDER TABLEAUX ----------
+function renderGlobalSummary(){
+  const n = loadNames();
+  let p1Wins=0, p2Wins=0;
+  cachedData.forEach(row=>{
+    GAMES.forEach(g=>{
+      const w = getGameWinner(row[g+'_p1'], row[g+'_p2']);
+      if(w==='p1') p1Wins++;
+      if(w==='p2') p2Wins++;
+    });
+  });
+  document.getElementById('globalSummary').innerHTML = `
+    <div class="score-box"><div class="name">${n.p1}</div><div class="score ${p1Wins>p2Wins?'leader':''}">${p1Wins}</div></div>
+    <div class="score-box"><div class="name">VS</div><div class="score" style="font-size:20px;color:#999;">🆚</div></div>
+    <div class="score-box"><div class="name">${n.p2}</div><div class="score ${p2Wins>p1Wins?'leader':''}">${p2Wins}</div></div>
+  `;
+}
+
+function formatDate(dateStr){
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('fr-FR', { weekday:'short', day:'2-digit', month:'2-digit', year:'numeric' });
+}
+
+function renderHistory(){
+  const n = loadNames();
+  const wrap = document.getElementById('historyTableWrap');
+  if(cachedData.length === 0){
+    wrap.innerHTML = '<div class="empty-state">Aucune donnée pour le moment. Ajoute votre première journée ! 🎮</div>';
+    return;
+  }
+  const sorted = [...cachedData].sort((a,b)=> new Date(b.date) - new Date(a.date));
+  let html = `<table><thead><tr><th>Date</th><th>🧩 Patches</th><th>👑 Queens</th><th>⚡ Zip</th><th>Jour</th></tr></thead><tbody>`;
+  sorted.forEach(row=>{
+    let p1DayWins=0, p2DayWins=0;
+    const cells = GAMES.map(g=>{
+      const p1 = row[g+'_p1'], p2 = row[g+'_p2'];
+      const w = getGameWinner(p1,p2);
+      if(w==='p1') p1DayWins++;
+      if(w==='p2') p2DayWins++;
+      let badge = '-';
+      if(w==='p1') badge = `<span class="badge p1">${n.p1}</span>`;
+      else if(w==='p2') badge = `<span class="badge p2">${n.p2}</span>`;
+      else if(w==='tie') badge = `<span class="badge tie">Égalité</span>`;
+      return `<td>${secondsToTime(p1)} / ${secondsToTime(p2)}<br>${badge}</td>`;
+    }).join('');
+    let dayWinner = p1DayWins > p2DayWins ? `<span class="winner-cell">${n.p1}</span>` : (p2DayWins > p1DayWins ? `<span class="winner-cell">${n.p2}</span>` : 'Égalité');
+    html += `<tr><td>${formatDate(row.date)}</td>${cells}<td>${dayWinner}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function renderWeekRecap(){
+  const n = loadNames();
+  const wrap = document.getElementById('weekTableWrap');
+  if(cachedData.length === 0){ wrap.innerHTML = '<div class="empty-state">Pas encore de données.</div>'; return; }
+  const weeks = {};
+  cachedData.forEach(row=>{
+    const d = new Date(row.date);
+    const key = `${d.getFullYear()}-S${getWeekNumber(d)}`;
+    if(!weeks[key]) weeks[key] = { p1:0,p2:0,ties:0,matches:0 };
+    GAMES.forEach(g=>{
+      const w = getGameWinner(row[g+'_p1'], row[g+'_p2']);
+      if(w==='p1') weeks[key].p1++;
+      else if(w==='p2') weeks[key].p2++;
+      else if(w==='tie') weeks[key].ties++;
+    });
+    weeks[key].matches++;
+  });
+  const keys = Object.keys(weeks).sort().reverse();
+  let html = `<table><thead><tr><th>Semaine</th><th>Jours joués</th><th>${n.p1}</th><th>${n.p2}</th><th>Égalités</th><th>Gagnant</th></tr></thead><tbody>`;
+  keys.forEach(k=>{
+    const w = weeks[k];
+    const winner = w.p1 > w.p2 ? `<span class="winner-cell">${n.p1}</span>` : (w.p2 > w.p1 ? `<span class="winner-cell">${n.p2}</span>` : 'Égalité');
+    html += `<tr><td>${k}</td><td>${w.matches}</td><td>${w.p1}</td><td>${w.p2}</td><td>${w.ties}</td><td>${winner}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function renderMonthRecap(){
+  const n = loadNames();
+  const wrap = document.getElementById('monthTableWrap');
+  if(cachedData.length === 0){ wrap.innerHTML = '<div class="empty-state">Pas encore de données.</div>'; return; }
+  const moisNoms = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+  const months = {};
+  cachedData.forEach(row=>{
+    const d = new Date(row.date);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    if(!months[key]) months[key] = { p1:0,p2:0,ties:0,matches:0,label:`${moisNoms[d.getMonth()]} ${d.getFullYear()}` };
+    GAMES.forEach(g=>{
+      const w = getGameWinner(row[g+'_p1'], row[g+'_p2']);
+      if(w==='p1') months[key].p1++;
+      else if(w==='p2') months[key].p2++;
+      else if(w==='tie') months[key].ties++;
+    });
+    months[key].matches++;
+  });
+  const keys = Object.keys(months).sort().reverse();
+  let html = `<table><thead><tr><th>Mois</th><th>Jours joués</th><th>${n.p1}</th><th>${n.p2}</th><th>Égalités</th><th>Gagnant</th></tr></thead><tbody>`;
+  keys.forEach(k=>{
+    const m = months[k];
+    const winner = m.p1 > m.p2 ? `<span class="winner-cell">${n.p1}</span>` : (m.p2 > m.p1 ? `<span class="winner-cell">${n.p2}</span>` : 'Égalité');
+    html += `<tr><td>${m.label}</td><td>${m.matches}</td><td>${m.p1}</td><td>${m.p2}</td><td>${m.ties}</td><td>${winner}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+// ---------- GRAPHIQUES (Chart.js) ----------
+const LI_COLORS = ['#0A66C2','#B24020','#8E7DE3','#057642','#9D5CE6'];
+
+function destroyChart(id){
+  if(charts[id]){ charts[id].destroy(); delete charts[id]; }
+}
+
+function renderCumulativeChart(){
+  destroyChart('cumulativeChart');
+  const n = loadNames();
+  const sorted = [...cachedData].sort((a,b)=> new Date(a.date) - new Date(b.date));
+
+  let p1Total = 0, p2Total = 0;
+  const labels = [];
+  const p1Series = [];
+  const p2Series = [];
+
+  sorted.forEach(row=>{
+    GAMES.forEach(g=>{
+      const w = getGameWinner(row[g+'_p1'], row[g+'_p2']);
+      if(w==='p1') p1Total++;
+      if(w==='p2') p2Total++;
+    });
+    labels.push(formatDate(row.date));
+    p1Series.push(p1Total);
+    p2Series.push(p2Total);
+  });
+
+  const ctx = document.getElementById('cumulativeChart').getContext('2d');
+  charts.cumulativeChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels.length ? labels : ['Aucune donnée'],
+      datasets: [
+        {
+          label: n.p1,
+          data: p1Series,
+          borderColor: LI_COLORS[0],
+          backgroundColor: LI_COLORS[0]+'33',
+          tension: 0.3,
+          fill: true,
+          pointRadius: 3
+        },
+        {
+          label: n.p2,
+          data: p2Series,
+          borderColor: LI_COLORS[1],
+          backgroundColor: LI_COLORS[1]+'33',
+          tension: 0.3,
+          fill: true,
+          pointRadius: 3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+}
+
+function renderGameChart(){
+  destroyChart('gameChart');
+  const n = loadNames();
+  const perGame = {};
+  GAMES.forEach(g=> perGame[g] = { p1:0, p2:0 });
+
+  cachedData.forEach(row=>{
+    GAMES.forEach(g=>{
+      const w = getGameWinner(row[g+'_p1'], row[g+'_p2']);
+      if(w==='p1') perGame[g].p1++;
+      if(w==='p2') perGame[g].p2++;
+    });
+  });
+
+  const ctx = document.getElementById('gameChart').getContext('2d');
+  charts.gameChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: GAMES.map(g=>GAME_LABELS[g]),
+      datasets: [
+        { label: n.p1, data: GAMES.map(g=>perGame[g].p1), backgroundColor: LI_COLORS[0], borderRadius: 6 },
+        { label: n.p2, data: GAMES.map(g=>perGame[g].p2), backgroundColor: LI_COLORS[1], borderRadius: 6 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+}
+
+function renderWeekChart(){
+  destroyChart('weekChart');
+  const n = loadNames();
+  const weeks = {};
+  cachedData.forEach(row=>{
+    const d = new Date(row.date);
+    const key = `${d.getFullYear()}-S${getWeekNumber(d)}`;
+    if(!weeks[key]) weeks[key] = { p1:0, p2:0 };
+    GAMES.forEach(g=>{
+      const w = getGameWinner(row[g+'_p1'], row[g+'_p2']);
+      if(w==='p1') weeks[key].p1++;
+      if(w==='p2') weeks[key].p2++;
+    });
+  });
+  const keys = Object.keys(weeks).sort();
+  const ctx = document.getElementById('weekChart').getContext('2d');
+  charts.weekChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: keys.length ? keys : ['Aucune donnée'],
+      datasets: [
+        { label: n.p1, data: keys.map(k=>weeks[k].p1), backgroundColor: LI_COLORS[0], borderRadius: 6 },
+        { label: n.p2, data: keys.map(k=>weeks[k].p2), backgroundColor: LI_COLORS[1], borderRadius: 6 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+}
+
+function renderMonthChart(){
+  destroyChart('monthChart');
+  const n = loadNames();
+  const moisNoms = ["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+  const months = {};
+  cachedData.forEach(row=>{
+    const d = new Date(row.date);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    if(!months[key]) months[key] = { p1:0, p2:0, label:`${moisNoms[d.getMonth()]} ${d.getFullYear()}` };
+    GAMES.forEach(g=>{
+      const w = getGameWinner(row[g+'_p1'], row[g+'_p2']);
+      if(w==='p1') months[key].p1++;
+      if(w==='p2') months[key].p2++;
+    });
+  });
+  const keys = Object.keys(months).sort();
+  const ctx = document.getElementById('monthChart').getContext('2d');
+  charts.monthChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: keys.length ? keys.map(k=>months[k].label) : ['Aucune donnée'],
+      datasets: [
+        { label: n.p1, data: keys.map(k=>months[k].p1), backgroundColor: LI_COLORS[0], borderRadius: 6 },
+        { label: n.p2, data: keys.map(k=>months[k].p2), backgroundColor: LI_COLORS[1], borderRadius: 6 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+}
+
+function renderCharts(){
+  renderCumulativeChart();
+  renderGameChart();
+  renderWeekChart();
+  renderMonthChart();
+}
+
+// ---------- TABS ----------
+function showTab(tabId){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  event.target.classList.add('active');
+  if(tabId === 'charts'){
+    renderCharts(); // recalcul à l'ouverture pour un rendu correct des canvas
+  }
+}
+
+function renderAll(){
+  renderGlobalSummary();
+  renderHistory();
+  renderWeekRecap();
+  renderMonthRecap();
+  if(document.getElementById('charts').classList.contains('active')){
+    renderCharts();
+  }
+}
+
+// ---------- INIT ----------
+document.getElementById('matchDate').valueAsDate = new Date();
+initConfig();
+initNames();
+fetchData();
+setInterval(fetchData, 15000);
+</script>
+
+</body>
+</html>
