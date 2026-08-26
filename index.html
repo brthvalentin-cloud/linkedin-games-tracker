@@ -48,6 +48,49 @@
   .score-box{flex:1;min-width:140px;}
   .score-box .name{font-size:14px;color:var(--li-gray);margin-bottom:4px;}
   .score-box .score{font-size:32px;font-weight:800;color:var(--li-blue);}
+  .score-box .avatar{
+  width:64px;
+  height:64px;
+  border-radius:50%;
+  object-fit:cover;
+  border:3px solid var(--li-blue);
+  margin-bottom:8px;
+  box-shadow:0 2px 6px rgba(0,0,0,.15);
+  }
+
+  .avatar-mini{
+  width:20px;
+  height:20px;
+  border-radius:50%;
+  object-fit:cover;
+  vertical-align:middle;
+  margin-right:4px;
+  border:1px solid rgba(255,255,255,.5);
+}
+.badge .avatar-mini{
+  border:1px solid rgba(0,0,0,.1);
+}
+.header-avatars{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-left:8px;
+}
+.header-avatars img{
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  object-fit:cover;
+  border:2px solid white;
+  box-shadow:0 2px 4px rgba(0,0,0,.2);
+}
+.header-avatars img:nth-child(2){
+  margin-left:-12px;
+}
+  
+  .score-box.leader-box .avatar{
+  border-color:var(--li-green);
+  }
   .leader{color:var(--li-green) !important;}
   .tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
   .tab-btn{background:#F3F2EF;color:#191919;border:1px solid var(--li-border);}
@@ -68,6 +111,10 @@
 <header>
   <div class="logo">in</div>
   <h1>LinkedIn Games Tracker — Patches 🧩 · Queens 👑 · Zip ⚡</h1>
+  <div class="header-avatars">
+    <img src="valentin.jpg" alt="Joueur 1" onerror="this.style.display='none'">
+    <img src="clemence.jpg" alt="Joueur 2" onerror="this.style.display='none'">
+  </div>
   <div class="sync-status" id="syncStatus">⏳ Connexion...</div>
 </header>
 
@@ -353,18 +400,32 @@ async function addMatch(){
 // ---------- RENDER TABLEAUX ----------
 function renderGlobalSummary(){
   const n = loadNames();
-  let p1Wins=0, p2Wins=0;
+  let p1Wins = 0, p2Wins = 0;
+
   cachedData.forEach(row=>{
     GAMES.forEach(g=>{
       const w = getGameWinner(row[g+'_p1'], row[g+'_p2']);
-      if(w==='p1') p1Wins++;
-      if(w==='p2') p2Wins++;
+      if(w === 'p1') p1Wins++;
+      if(w === 'p2') p2Wins++;
     });
   });
-  document.getElementById('globalSummary').innerHTML = `
-    <div class="score-box"><div class="name">${n.p1}</div><div class="score ${p1Wins>p2Wins?'leader':''}">${p1Wins}</div></div>
-    <div class="score-box"><div class="name">VS</div><div class="score" style="font-size:20px;color:#999;">🆚</div></div>
-    <div class="score-box"><div class="name">${n.p2}</div><div class="score ${p2Wins>p1Wins?'leader':''}">${p2Wins}</div></div>
+
+  const wrap = document.getElementById('globalSummary');
+  wrap.innerHTML = `
+    <div class="score-box">
+      <img class="avatar" src="valentin.png" alt="${n.p1}" onerror="this.style.display='none'">
+      <div class="name">${n.p1}</div>
+      <div class="score ${p1Wins>p2Wins?'leader':''}">${p1Wins}</div>
+    </div>
+    <div class="score-box">
+      <div class="name">VS</div>
+      <div class="score" style="font-size:20px;color:#999;">🆚</div>
+    </div>
+    <div class="score-box">
+      <img class="avatar" src="clemence.png" alt="${n.p2}" onerror="this.style.display='none'">
+      <div class="name">${n.p2}</div>
+      <div class="score ${p2Wins>p1Wins?'leader':''}">${p2Wins}</div>
+    </div>
   `;
 }
 
@@ -390,12 +451,16 @@ function renderHistory(){
       if(w==='p1') p1DayWins++;
       if(w==='p2') p2DayWins++;
       let badge = '-';
-      if(w==='p1') badge = `<span class="badge p1">${n.p1}</span>`;
-      else if(w==='p2') badge = `<span class="badge p2">${n.p2}</span>`;
+      if(w==='p1') badge = `<span class="badge p1"><img class="avatar-mini" src="valentin.jpg" onerror="this.style.display='none'">${n.p1}</span>`;
+      else if(w==='p2') badge = `<span class="badge p2"><img class="avatar-mini" src="clemence.jpg" onerror="this.style.display='none'">${n.p2}</span>`;
       else if(w==='tie') badge = `<span class="badge tie">Égalité</span>`;
       return `<td>${secondsToTime(p1)} / ${secondsToTime(p2)}<br>${badge}</td>`;
     }).join('');
-    let dayWinner = p1DayWins > p2DayWins ? `<span class="winner-cell">${n.p1}</span>` : (p2DayWins > p1DayWins ? `<span class="winner-cell">${n.p2}</span>` : 'Égalité');
+    let dayWinner = p1DayWins > p2DayWins
+      ? `<span class="winner-cell"><img class="avatar-mini" src="valentin.jpg" onerror="this.style.display='none'">${n.p1}</span>`
+      : (p2DayWins > p1DayWins
+        ? `<span class="winner-cell"><img class="avatar-mini" src="clemence.jpg" onerror="this.style.display='none'">${n.p2}</span>`
+        : 'Égalité');
     html += `<tr><td>${formatDate(row.date)}</td>${cells}<td>${dayWinner}</td></tr>`;
   });
   html += '</tbody></table>';
