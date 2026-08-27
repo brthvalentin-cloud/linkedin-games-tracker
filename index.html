@@ -160,6 +160,12 @@
     <div class="score-summary" id="globalSummary"></div>
   </div>
 
+    <!-- Temps moyens -->
+  <div class="card">
+    <h2>⏱ Temps moyen par jeu</h2>
+    <div id="averageTimesWrap"></div>
+  </div>
+  
   <!-- Saisie du jour -->
   <div class="card">
     <h2>📝 Ajouter les scores du jour</h2>
@@ -429,6 +435,55 @@ function renderGlobalSummary(){
   `;
 }
 
+function renderAverageTimes(){
+  const n = loadNames();
+  const wrap = document.getElementById('averageTimesWrap');
+
+  if(cachedData.length === 0){
+    wrap.innerHTML = '<div class="empty-state">Pas encore de données.</div>';
+    return;
+  }
+
+  let html = `<table><thead><tr>
+    <th>Jeu</th><th>${n.p1} (moyenne)</th><th>${n.p2} (moyenne)</th><th>Plus rapide en moyenne</th>
+  </tr></thead><tbody>`;
+
+  GAMES.forEach(g=>{
+    const p1Times = cachedData
+      .map(row => row[g+'_p1'])
+      .filter(v => v !== "" && v !== null && v !== undefined)
+      .map(Number);
+    const p2Times = cachedData
+      .map(row => row[g+'_p2'])
+      .filter(v => v !== "" && v !== null && v !== undefined)
+      .map(Number);
+
+    const p1Avg = p1Times.length ? p1Times.reduce((a,b)=>a+b,0) / p1Times.length : null;
+    const p2Avg = p2Times.length ? p2Times.reduce((a,b)=>a+b,0) / p2Times.length : null;
+
+    let fastest = '-';
+    if(p1Avg !== null && p2Avg !== null){
+      fastest = p1Avg < p2Avg
+        ? `<span class="winner-cell">${n.p1}</span>`
+        : (p2Avg < p1Avg ? `<span class="winner-cell">${n.p2}</span>` : 'Égalité');
+    } else if(p1Avg !== null){
+      fastest = `<span class="winner-cell">${n.p1}</span>`;
+    } else if(p2Avg !== null){
+      fastest = `<span class="winner-cell">${n.p2}</span>`;
+    }
+
+    html += `<tr>
+      <td>${GAME_LABELS[g]}</td>
+      <td>${p1Avg !== null ? secondsToTime(Math.round(p1Avg)) : '-'}</td>
+      <td>${p2Avg !== null ? secondsToTime(Math.round(p2Avg)) : '-'}</td>
+      <td>${fastest}</td>
+    </tr>`;
+  });
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+  
 function formatDate(dateStr){
   const d = new Date(dateStr);
   return d.toLocaleDateString('fr-FR', { weekday:'short', day:'2-digit', month:'2-digit', year:'numeric' });
@@ -709,6 +764,7 @@ function showTab(tabId){
 
 function renderAll(){
   renderGlobalSummary();
+  renderAverageTimes();
   renderHistory();
   renderWeekRecap();
   renderMonthRecap();
